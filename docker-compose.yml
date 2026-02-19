@@ -1,0 +1,66 @@
+version: '3.8'
+
+# ---------------------------------------------------------------
+# TempConv local dev stack
+#
+# Services communicate via the `tempconv-network` bridge.
+# Within that network, each service is reachable by its service name:
+#   backend  → tempconv-backend:50051 (gRPC)
+#              tempconv-backend:8080  (HTTP health)
+#   frontend → tempconv-frontend:80   (nginx serving Flutter web)
+#
+# Port mapping to host:
+#   localhost:50051 → backend gRPC  (test with grpcurl)
+#   localhost:8081  → backend HTTP  (test /health endpoint)
+#   localhost:8082  → frontend UI   (open in browser)
+# ---------------------------------------------------------------
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    image: tempconv-backend:local
+    container_name: tempconv-backend
+    platform: linux/amd64
+    ports:
+      - "50051:50051" # gRPC
+      - "8081:8080" # HTTP health check (mapped to 8081 to avoid conflict)
+    networks:
+      - tempconv-network
+    environment:
+      - LOG_LEVEL=debug
+    healthcheck:
+      test: [ "CMD", "wget", "-qO-", "http://localhost:8080/health" ]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Point the Flutter app at the backend.
+        # Note: For gRPC-web, the Flutter app needs a grpc-web proxy.
+        # In local dev, configure grpcwebproxy separately (see README).
+        BACKEND_HOST: localhost
+        BACKEND_PORT: 50051
+    image: tempconv-frontend:local
+    container_name: tempconv-frontend
+    platform: linux/amd64
+    ports:
+      - "8082:80" # Flutter web UI
+    networks:
+      - tempconv-network
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+networks:
+  tempconv-network:
+    driver: bridge
+    name: tempconv-network

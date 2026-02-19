@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tempconv-frontend
+  labels:
+    app: tempconv-frontend
+    version: v1
+spec:
+  # 2 replicas: frontend is lightweight (nginx + static files).
+  # Less load than the backend so fewer replicas are needed.
+  replicas: 2
+  selector:
+    matchLabels:
+      app: tempconv-frontend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0   # Never drop below 2 pods (always available)
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: tempconv-frontend
+        version: v1
+    spec:
+      containers:
+        - name: frontend
+          image: gcr.io/PROJECT_ID/tempconv-frontend:v1
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+              name: http
+              protocol: TCP
+          env:
+            # The Flutter app was compiled with the backend URL baked in.
+            # This env var is just for documentation / future use with
+            # a dynamic config injection pattern.
+            - name: BACKEND_URL
+              value: "tempconv-backend:50051"
+          resources:
+            requests:
+              cpu: "50m"      # nginx is very lightweight
+              memory: "64Mi"
+            limits:
+              cpu: "200m"
+              memory: "128Mi"
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: 80
+            initialDelaySeconds: 3
+            periodSeconds: 5
+      terminationGracePeriodSeconds: 10

@@ -1,0 +1,49 @@
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: tempconv-backend-hpa
+  labels:
+    app: tempconv-backend
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: tempconv-backend
+  # minReplicas = 3 matches our initial deployment replica count.
+  # Kubernetes will never scale below this even if the load drops to zero.
+  minReplicas: 3
+  # maxReplicas = 20 allows us to handle ~200 concurrent users based on
+  # our load test thresholds (each pod handles ~10-20 concurrent gRPCs).
+  maxReplicas: 20
+  metrics:
+    # Scale when AVERAGE CPU across all pods exceeds 70%.
+    # Why 70%? Leaves 30% headroom so pods don't Max out before new ones start.
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 70
+    # Also scale on memory – useful for our stateless compute service.
+    - type: Resource
+      resource:
+        name: memory
+        target:
+          type: Utilization
+          averageUtilization: 80
+  behavior:
+    scaleUp:
+      # React quickly to load spikes: evaluate every 30s.
+      stabilizationWindowSeconds: 30
+      policies:
+        - type: Pods
+          value: 4          # Add up to 4 pods per evaluation period
+          periodSeconds: 60
+    scaleDown:
+      # Scale down slowly: wait 5 min before removing pods.
+      # This prevents flapping when load fluctuates temporarily.
+      stabilizationWindowSeconds: 300
+      policies:
+        - type: Pods
+          value: 2          # Remove at most 2 pods per period
+          periodSeconds: 60

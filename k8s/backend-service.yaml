@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: tempconv-backend
+  labels:
+    app: tempconv-backend
+spec:
+  # ClusterIP = internal-only. The backend is NOT exposed to the internet.
+  # Only the frontend pods (inside the cluster) can reach it.
+  # This is a security best practice – gRPC services shouldn't be public.
+  type: ClusterIP
+  selector:
+    app: tempconv-backend
+  ports:
+    # gRPC port – used by the Flutter frontend via grpc-web proxy
+    - name: grpc
+      port: 50051
+      targetPort: 50051
+      protocol: TCP
+    # HTTP port – used by K8s health probes and Prometheus scraping
+    - name: http
+      port: 8080
+      targetPort: 8080
+      protocol: TCP

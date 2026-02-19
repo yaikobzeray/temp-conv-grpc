@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: tempconv-frontend
+  labels:
+    app: tempconv-frontend
+spec:
+  # LoadBalancer provisions a GCP Network Load Balancer with a public IP.
+  # GKE automatically creates the cloud resource when this Service is applied.
+  # ⚠️  This costs ~$18/month. Use Ingress for lower cost in production.
+  type: LoadBalancer
+  selector:
+    app: tempconv-frontend
+  ports:
+    - name: http
+      port: 80
+      targetPort: 80
+      protocol: TCP

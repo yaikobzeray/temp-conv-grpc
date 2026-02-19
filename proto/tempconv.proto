@@ -1,0 +1,79 @@
+// tempconv.proto - Temperature Conversion Service Definition
+// This is the source of truth for client-server communication.
+// Both Go (server) and Dart (client) code are generated from this file.
+
+syntax = "proto3";
+
+// Go package path - determines where generated Go files are placed
+option go_package = "tempconv-backend/proto";
+
+// Dart package - used for Dart code generation
+option java_multiple_files = true;
+
+// The package name namespaces our service to avoid collisions
+package tempconv;
+
+// ---------------------------------------------------------------
+// Message Definitions
+// ---------------------------------------------------------------
+
+// ConversionRequest carries a single temperature value to convert.
+// Using double (float64) for precision with decimal temperatures.
+message ConversionRequest {
+  double temperature = 1; // Input temperature in the source unit
+}
+
+// ConversionResponse carries the converted temperature result.
+message ConversionResponse {
+  double temperature = 1;    // Converted temperature value
+  string from_unit = 2;      // Source unit label (e.g. "Celsius")
+  string to_unit = 3;        // Target unit label (e.g. "Fahrenheit")
+  string formula = 4;        // Human-readable formula applied
+}
+
+// HealthCheckRequest is empty - no parameters needed for a health check.
+message HealthCheckRequest {}
+
+// HealthCheckResponse returns the service status.
+message HealthCheckResponse {
+  string status = 1;   // "SERVING" or "NOT_SERVING"
+  string version = 2;  // Service version string
+}
+
+// ---------------------------------------------------------------
+// Service Definition
+// ---------------------------------------------------------------
+
+// TempConverter provides temperature conversion between Celsius,
+// Fahrenheit, and Kelvin scales. Six conversion methods cover all
+// pairwise combinations. A Health RPC supports Kubernetes probes.
+service TempConverter {
+  // --- Celsius conversions ---
+
+  // CelsiusToFahrenheit: C → F using (C × 9/5) + 32
+  rpc CelsiusToFahrenheit(ConversionRequest) returns (ConversionResponse);
+
+  // CelsiusToKelvin: C → K using C + 273.15
+  rpc CelsiusToKelvin(ConversionRequest) returns (ConversionResponse);
+
+  // --- Fahrenheit conversions ---
+
+  // FahrenheitToCelsius: F → C using (F − 32) × 5/9
+  rpc FahrenheitToCelsius(ConversionRequest) returns (ConversionResponse);
+
+  // FahrenheitToKelvin: F → K using (F − 32) × 5/9 + 273.15
+  rpc FahrenheitToKelvin(ConversionRequest) returns (ConversionResponse);
+
+  // --- Kelvin conversions ---
+
+  // KelvinToCelsius: K → C using K − 273.15
+  rpc KelvinToCelsius(ConversionRequest) returns (ConversionResponse);
+
+  // KelvinToFahrenheit: K → F using (K − 273.15) × 9/5 + 32
+  rpc KelvinToFahrenheit(ConversionRequest) returns (ConversionResponse);
+
+  // --- Health check (used by Kubernetes liveness/readiness probes) ---
+
+  // Check returns the current health status of the service.
+  rpc Check(HealthCheckRequest) returns (HealthCheckResponse);
+}

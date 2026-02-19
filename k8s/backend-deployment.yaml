@@ -1,0 +1,83 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: tempconv-backend
+  labels:
+    app: tempconv-backend
+    version: v1
+spec:
+  # 3 replicas = one pod per node (3-node cluster).
+  # If one node goes down, 2 pods continue serving traffic.
+  replicas: 3
+  selector:
+    matchLabels:
+      app: tempconv-backend
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      # Never reduce below 2 running pods during an update (zero downtime).
+      maxUnavailable: 1
+      # Allow 1 extra pod while rolling (speeds up the update).
+      maxSurge: 1
+  template:
+    metadata:
+      labels:
+        app: tempconv-backend
+        version: v1
+    spec:
+      # Spread pods across different nodes for resilience.
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels:
+              app: tempconv-backend
+      containers:
+        - name: backend
+          image: gcr.io/PROJECT_ID/tempconv-backend:v1
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 50051
+              name: grpc
+              protocol: TCP
+            - containerPort: 8080
+              name: http
+              protocol: TCP
+          env:
+            - name: LOG_LEVEL
+              value: "info"
+          resources:
+            requests:
+              # 100m CPU = 0.1 core – enough for our pure-compute service.
+              # Kubernetes uses requests for scheduling decisions.
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              # 500m CPU = 0.5 core – caps CPU so one pod can't starve others.
+              cpu: "500m"
+              memory: "256Mi"
+          # livenessProbe: if this fails 3 times, the pod is restarted.
+          # We check the HTTP /health endpoint (K8s kubelet can't speak gRPC natively).
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: 8080
+            initialDelaySeconds: 10   # Give the server time to start up
+            periodSeconds: 10
+            failureThreshold: 3
+          # readinessProbe: if this fails, the pod is removed from the Service's
+          # endpoint list so no traffic is routed to it.
+          readinessProbe:
+            httpGet:
+              path: /ready
+              port: 8080
+            initialDelaySeconds: 5
+            periodSeconds: 5
+            failureThreshold: 2
+          # Give the container up to 30s to handle in-flight requests on SIGTERM.
+          lifecycle:
+            preStop:
+              exec:
+                command: ["/bin/sh", "-c", "sleep 5"]
+      terminationGracePeriodSeconds: 30

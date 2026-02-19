@@ -1,0 +1,24 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tempconv-ingress
+  annotations:
+    # Use GCP's built-in HTTPS Load Balancer (cheaper than using a
+    # separate LoadBalancer Service for the frontend).
+    kubernetes.io/ingress.class: "gce"
+    # Uncomment to enable managed TLS (requires cert-manager + domain):
+    # cert-manager.io/cluster-issuer: "letsencrypt-prod"
+spec:
+  rules:
+    # Replace with your real domain, OR delete the host field to use
+    # the Ingress's auto-assigned IP directly.
+    - host: tempconv.example.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: tempconv-frontend
+                port:
+                  number: 80
